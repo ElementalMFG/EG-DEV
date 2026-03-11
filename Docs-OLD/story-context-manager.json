@@ -1,0 +1,117 @@
+{
+  "storyContextManager": {
+    "version": "1.0.0",
+    "description": "Dynamic story-context alignment for optimal BMAD development",
+    "activeStory": null,
+    "contextMappings": {
+      "foundation": {
+        "stories": ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"],
+        "requiredFiles": [
+          "docs/architecture/frontend-tech-stack.md",
+          "docs/architecture/project-structure.md",
+          "docs/architecture/coding-standards.md",
+          "docs/architecture/tech-stack.md",
+          "docs/architecture/source-tree.md"
+        ],
+        "mcpServers": ["supabase", "shadcn-ui"],
+        "priority": "critical",
+        "focusAreas": ["infrastructure", "setup", "configuration", "foundation"]
+      },
+      "core_business": {
+        "stories": ["2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "3.1", "3.2", "3.3", "3.4", "3.5", "4.1", "4.2", "4.3"],
+        "requiredFiles": [
+          "docs/architecture/data-asset-management-flow.md",
+          "docs/architecture/security-performance.md",
+          "docs/architecture/component-standards.md"
+        ],
+        "mcpServers": ["supabase", "shadcn-ui", "genkit"],
+        "priority": "high",
+        "focusAreas": ["business_logic", "user_management", "commerce", "inventory"]
+      },
+      "advanced_automation": {
+        "stories": ["5.1", "6.1", "6.2", "6.3", "7.1", "8.1", "8.2", "9.1", "9.2", "10.1", "10.2", "10.3", "10.4", "12.1", "13.1"],
+        "requiredFiles": [
+          "docs/architecture/agentic-architecture-mcp-integration.md",
+          "docs/OPTIMIZED-DATABASE-SCHEMA.md"
+        ],
+        "mcpServers": ["supabase", "shadcn-ui", "genkit"],
+        "priority": "advanced",
+        "focusAreas": ["ai_integration", "automation", "business_intelligence", "optimization"]
+      }
+    },
+    "storySpecificRequirements": {
+      "1.1": {
+        "title": "Project Setup and Development Environment",
+        "contextFiles": [
+          "docs/stories/1.1-project-setup.md",
+          "docs/architecture/frontend-tech-stack.md",
+          "docs/architecture/project-structure.md",
+          "docs/architecture/source-tree.md"
+        ],
+        "mcpFocus": {
+          "shadcn-ui": ["component_installation", "react_setup", "tailwind_config"],
+          "supabase": ["project_initialization", "basic_config"]
+        },
+        "outputExpectations": {
+          "files": ["package.json", "next.config.js", "tsconfig.json", "tailwind.config.js"],
+          "directories": ["apps/web", "apps/web/app", "apps/web/components", "apps/web/lib"],
+          "dependencies": ["next@^15.0.0", "react@^18.3.0", "typescript@^5.0.0"]
+        },
+        "validationCriteria": [
+          "npm run dev starts successfully",
+          "TypeScript compilation passes",
+          "Tailwind CSS classes work",
+          "shadcn/ui can be installed"
+        ]
+      },
+      "1.2": {
+        "title": "Supabase Configuration",
+        "contextFiles": [
+          "docs/stories/1.2-supabase-configuration.md",
+          "docs/architecture/data-asset-management-flow.md"
+        ],
+        "mcpFocus": {
+          "supabase": ["project_setup", "environment_config", "client_setup"],
+          "shadcn-ui": ["ui_components_for_auth"]
+        },
+        "outputExpectations": {
+          "files": ["lib/supabase.ts", ".env.local.example", "middleware.ts"],
+          "config": ["SUPABASE_URL", "SUPABASE_ANON_KEY"],
+          "integrations": ["auth_helpers", "realtime", "storage"]
+        }
+      },
+      "1.3": {
+        "title": "Database Schema Implementation",
+        "contextFiles": [
+          "docs/stories/1.3-database-schema.md",
+          "docs/OPTIMIZED-DATABASE-SCHEMA.md"
+        ],
+        "mcpFocus": {
+          "supabase": ["schema_creation", "migration_generation", "rls_setup", "pgvector_config"]
+        },
+        "outputExpectations": {
+          "tables": 45,
+          "migrations": ["initial_schema", "rls_policies", "pgvector_extension"],
+          "types": "database_types_generated"
+        }
+      }
+    },
+    "dynamicContextRules": {
+      "alwaysInclude": [
+        "CLAUDE.md",
+        ".mcp.json",
+        "docs/architecture/coding-standards.md"
+      ],
+      "storyBased": {
+        "foundation": ["docs/architecture/frontend-tech-stack.md", "docs/architecture/project-structure.md"],
+        "business": ["docs/architecture/security-performance.md", "docs/architecture/component-standards.md"],
+        "ai": ["docs/architecture/agentic-architecture-mcp-integration.md"]
+      },
+      "mcpServerAlignment": {
+        "beforeDevelopment": "validate_all_servers",
+        "duringDevelopment": "use_story_specific_servers",
+        "afterDevelopment": "update_progress_and_validate"
+      }
+    }
+  }
+}

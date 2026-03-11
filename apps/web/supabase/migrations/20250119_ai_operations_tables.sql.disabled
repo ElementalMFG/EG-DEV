@@ -1,0 +1,386 @@
+-- AI Operations Tables Migration
+-- Creates all necessary tables for AI/Agentic functionality
+-- Author: AI Development System
+-- Date: 2025-01-19
+
+-- Enable necessary extensions
+CREATE EXTENSION IF NOT EXISTS "vector";
+
+-- ============================================================================
+-- AI OPERATIONS TABLE
+-- Tracks all AI operations and their performance metrics
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS ai_operations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    operation_type TEXT NOT NULL CHECK (operation_type IN (
+        'quote_generation',
+        'lead_qualification',
+        'equipment_recommendation',
+        'sales_followup',
+        'maintenance_scheduling',
+        'rental_logistics',
+        'content_generation',
+        'customer_support',
+        'inventory_optimization'
+    )),
+    confidence_tier INTEGER NOT NULL CHECK (confidence_tier BETWEEN 1 AND 4),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN (
+        'pending',
+        'processing',
+        'completed',
+        'failed',
+        'requires_approval'
+    )),
+    input_data JSONB NOT NULL,
+    output_data JSONB,
+    response_time_ms INTEGER,
+    error_message TEXT,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    completed_at TIMESTAMPTZ
+);
+
+-- Indexes for performance
+CREATE INDEX IF NOT EXISTS idx_ai_operations_type ON ai_operations(operation_type);
+CREATE INDEX IF NOT EXISTS idx_ai_operations_status ON ai_operations(status);
+CREATE INDEX IF NOT EXISTS idx_ai_operations_tier ON ai_operations(confidence_tier);
+CREATE INDEX IF NOT EXISTS idx_ai_operations_created ON ai_operations(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ai_operations_metadata ON ai_operations USING gin(metadata);
+
+-- ============================================================================
+-- APPROVAL QUEUE TABLE
+-- Manages Tier 3/4 operations requiring human approval
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS approval_queue (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    ai_operation_id UUID REFERENCES ai_operations(id) ON DELETE CASCADE,
+    operation_type TEXT NOT NULL,
+    operation_data JSONB NOT NULL,
+    confidence_tier INTEGER NOT NULL CHECK (confidence_tier IN (3, 4)),
+    estimated_value DECIMAL(10, 2),
+    risk_factors JSONB DEFAULT '[]'::jsonb,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN (
+        'pending',
+        'approved',
+        'rejected',
+        'escalated'
+    )),
+    approved_by UUID REFERENCES auth.users(id),
+    approved_at TIMESTAMPTZ,
+    rejection_reason TEXT,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Indexes
+CREATE INDEX IF NOT EXISTS idx_approval_queue_status ON approval_queue(status);
+CREATE INDEX IF NOT EXISTS idx_approval_queue_tier ON approval_queue(confidence_tier);
+CREATE INDEX IF NOT EXISTS idx_approval_queue_created ON approval_queue(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_approval_queue_operation ON approval_queue(ai_operation_id);
+
+-- ============================================================================
+-- EMBEDDINGS TABLE
+-- Stores vector embeddings for semantic search
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS embeddings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    entity_type TEXT NOT NULL CHECK (entity_type IN (
+        'equipment',
+        'customer',
+        'lead',
+        'quote',
+        'rental',
+        'content'
+    )),
+    entity_id UUID NOT NULL,
+    embedding VECTOR(768) NOT NULL,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Indexes for vector search
+CREATE INDEX IF NOT EXISTS idx_embeddings_entity ON embeddings(entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_embeddings_vector ON embeddings USING ivfflat(embedding vector_cosine_ops);
+
+-- ============================================================================
+-- GENERATED CONTENT TABLE
+-- Stores AI-generated content (emails, descriptions, etc.)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS generated_content (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    content_type TEXT NOT NULL CHECK (content_type IN (
+        'email',
+        'sms',
+        'product_description',
+        'blog_post',
+        'social_media',
+        'quote_message',
+        'follow_up'
+    )),
+    entity_type TEXT,
+    entity_id UUID,
+    content TEXT NOT NULL,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    confidence_score DECIMAL(3, 2),
+    approved BOOLEAN DEFAULT FALSE,
+    approved_by UUID REFERENCES auth.users(id),
+    approved_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Indexes
+CREATE INDEX IF NOT EXISTS idx_generated_content_type ON generated_content(content_type);
+CREATE INDEX IF NOT EXISTS idx_generated_content_entity ON generated_content(entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_generated_content_approved ON generated_content(approved);
+
+-- ============================================================================
+-- EMAIL SEQUENCES TABLE
+-- Manages automated email campaigns
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS email_sequences (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name TEXT NOT NULL,
+    description TEXT,
+    trigger_type TEXT NOT NULL CHECK (trigger_type IN (
+        'quote_sent',
+        'lead_created',
+        'rental_confirmation',
+        'rental_reminder',
+        'no_response',
+        'abandoned_cart',
+        'post_event',
+        'maintenance_due'
+    )),
+    sequence_steps JSONB NOT NULL,
+    active BOOLEAN DEFAULT TRUE,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ============================================================================
+-- EMAIL SEQUENCE ENROLLMENTS TABLE
+-- Tracks individual email sequence enrollments
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS email_sequence_enrollments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    sequence_id UUID REFERENCES email_sequences(id) ON DELETE CASCADE,
+    customer_id UUID REFERENCES customers(id) ON DELETE CASCADE,
+    lead_id UUID REFERENCES leads(id) ON DELETE SET NULL,
+    current_step INTEGER DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN (
+        'active',
+        'completed',
+        'paused',
+        'unsubscribed'
+    )),
+    metadata JSONB DEFAULT '{}'::jsonb,
+    enrolled_at TIMESTAMPTZ DEFAULT NOW(),
+    completed_at TIMESTAMPTZ,
+    last_email_sent_at TIMESTAMPTZ
+);
+
+-- Indexes
+CREATE INDEX IF NOT EXISTS idx_email_enrollments_sequence ON email_sequence_enrollments(sequence_id);
+CREATE INDEX IF NOT EXISTS idx_email_enrollments_customer ON email_sequence_enrollments(customer_id);
+CREATE INDEX IF NOT EXISTS idx_email_enrollments_status ON email_sequence_enrollments(status);
+
+-- ============================================================================
+-- NOTIFICATION QUEUE TABLE
+-- Manages pending notifications
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS notification_queue (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    notification_type TEXT NOT NULL CHECK (notification_type IN (
+        'email',
+        'sms',
+        'push',
+        'in_app'
+    )),
+    recipient_id UUID REFERENCES customers(id) ON DELETE CASCADE,
+    recipient_email TEXT,
+    recipient_phone TEXT,
+    subject TEXT,
+    content TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN (
+        'pending',
+        'sent',
+        'failed',
+        'scheduled'
+    )),
+    scheduled_for TIMESTAMPTZ,
+    sent_at TIMESTAMPTZ,
+    error_message TEXT,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Indexes
+CREATE INDEX IF NOT EXISTS idx_notification_queue_status ON notification_queue(status);
+CREATE INDEX IF NOT EXISTS idx_notification_queue_scheduled ON notification_queue(scheduled_for) WHERE status = 'scheduled';
+CREATE INDEX IF NOT EXISTS idx_notification_queue_recipient ON notification_queue(recipient_id);
+
+-- ============================================================================
+-- AUTOMATED TASKS TABLE
+-- Tracks scheduled automated tasks
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS automated_tasks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    task_type TEXT NOT NULL CHECK (task_type IN (
+        'send_followup',
+        'schedule_maintenance',
+        'process_late_fee',
+        'update_inventory',
+        'generate_report',
+        'cleanup_data',
+        'sync_calendar'
+    )),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN (
+        'pending',
+        'running',
+        'completed',
+        'failed',
+        'cancelled'
+    )),
+    scheduled_for TIMESTAMPTZ NOT NULL,
+    started_at TIMESTAMPTZ,
+    completed_at TIMESTAMPTZ,
+    input_data JSONB NOT NULL,
+    output_data JSONB,
+    error_message TEXT,
+    retry_count INTEGER DEFAULT 0,
+    max_retries INTEGER DEFAULT 3,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Indexes
+CREATE INDEX IF NOT EXISTS idx_automated_tasks_status ON automated_tasks(status);
+CREATE INDEX IF NOT EXISTS idx_automated_tasks_scheduled ON automated_tasks(scheduled_for);
+CREATE INDEX IF NOT EXISTS idx_automated_tasks_type ON automated_tasks(task_type);
+
+-- ============================================================================
+-- ANALYTICS DAILY TABLE
+-- Daily aggregated analytics
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS analytics_daily (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    date DATE NOT NULL UNIQUE,
+    total_operations INTEGER DEFAULT 0,
+    operations_by_type JSONB DEFAULT '{}'::jsonb,
+    avg_response_time_ms INTEGER,
+    success_rate DECIMAL(5, 2),
+    tier_distribution JSONB DEFAULT '{}'::jsonb,
+    total_revenue DECIMAL(12, 2) DEFAULT 0,
+    total_quotes INTEGER DEFAULT 0,
+    total_leads INTEGER DEFAULT 0,
+    total_rentals INTEGER DEFAULT 0,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Index
+CREATE INDEX IF NOT EXISTS idx_analytics_daily_date ON analytics_daily(date DESC);
+
+-- UPDATED_AT TRIGGERS
+-- ============================================================================
+
+-- Function to update updated_at timestamp
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Create triggers for all tables
+CREATE TRIGGER update_ai_operations_updated_at BEFORE UPDATE ON ai_operations
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_approval_queue_updated_at BEFORE UPDATE ON approval_queue
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_embeddings_updated_at BEFORE UPDATE ON embeddings
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_generated_content_updated_at BEFORE UPDATE ON generated_content
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_email_sequences_updated_at BEFORE UPDATE ON email_sequences
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_notification_queue_updated_at BEFORE UPDATE ON notification_queue
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_automated_tasks_updated_at BEFORE UPDATE ON automated_tasks
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_analytics_daily_updated_at BEFORE UPDATE ON analytics_daily
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- ============================================================================
+-- FUNCTIONS FOR AI OPERATIONS
+-- ============================================================================
+
+-- Function to calculate daily analytics
+CREATE OR REPLACE FUNCTION calculate_daily_analytics(target_date DATE)
+RETURNS VOID AS $$
+BEGIN
+    INSERT INTO analytics_daily (
+        date,
+        total_operations,
+        operations_by_type,
+        avg_response_time_ms,
+        success_rate,
+        tier_distribution
+    )
+    SELECT
+        target_date,
+        COUNT(*) as total_operations,
+        jsonb_object_agg(operation_type, type_count) as operations_by_type,
+        AVG(response_time_ms)::INTEGER as avg_response_time_ms,
+        (COUNT(*) FILTER (WHERE status = 'completed')::DECIMAL / COUNT(*) * 100)::DECIMAL(5, 2) as success_rate,
+        jsonb_object_agg('tier' || confidence_tier, tier_count) as tier_distribution
+    FROM (
+        SELECT
+            operation_type,
+            COUNT(*) as type_count,
+            confidence_tier,
+            COUNT(*) as tier_count,
+            response_time_ms,
+            status
+        FROM ai_operations
+        WHERE DATE(created_at) = target_date
+        GROUP BY operation_type, confidence_tier, response_time_ms, status
+    ) sub
+    ON CONFLICT (date) DO UPDATE SET
+        total_operations = EXCLUDED.total_operations,
+        operations_by_type = EXCLUDED.operations_by_type,
+        avg_response_time_ms = EXCLUDED.avg_response_time_ms,
+        success_rate = EXCLUDED.success_rate,
+        tier_distribution = EXCLUDED.tier_distribution,
+        updated_at = NOW();
+END;
+$$ LANGUAGE plpgsql;
+
+-- ============================================================================
+-- COMMENTS
+-- ============================================================================
+
+COMMENT ON TABLE ai_operations IS 'Tracks all AI operations including quotes, leads, recommendations, and automated workflows';
+COMMENT ON TABLE approval_queue IS 'Queue for Tier 3/4 AI operations requiring human approval';
+COMMENT ON TABLE embeddings IS 'Vector embeddings for semantic search across equipment, customers, and content';
+COMMENT ON TABLE generated_content IS 'AI-generated content including emails, descriptions, and marketing copy';
+COMMENT ON TABLE email_sequences IS 'Automated email sequence definitions';
+COMMENT ON TABLE email_sequence_enrollments IS 'Individual customer enrollments in email sequences';
+COMMENT ON TABLE notification_queue IS 'Pending notifications to be sent via email, SMS, or push';
+COMMENT ON TABLE automated_tasks IS 'Scheduled background tasks for automation';
+COMMENT ON TABLE analytics_daily IS 'Daily aggregated analytics for AI system performance';

@@ -1,0 +1,245 @@
+/**
+ * EG Sound and Lighting - AI Operations API
+ * Unified API endpoint for all AI operations using Genkit
+ */
+
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+import { genkit } from '@/lib/ai/genkit.config'
+import { leadQualificationFlow, contentGenerationFlow, customerSupportFlow } from '@/lib/ai/flows/lead-qualification-flow'
+import { createClient } from '@supabase/supabase-js'
+
+// Create Supabase client for API operations
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!
+)
+
+// Request validation schemas
+const LeadQualificationRequest = z.object({
+  operation: z.literal('lead-qualification'),
+  data: z.object({
+    leadId: z.string(),
+    leadData: z.object({
+      name: z.string(),
+      email: z.string().email(),
+      phone: z.string().optional(),
+      company: z.string().optional(),
+      message: z.string(),
+      source: z.string(),
+      budget: z.number().optional(),
+      timeline: z.enum(['immediate', 'within_month', 'within_quarter', 'future']).optional(),
+      eventType: z.string().optional(),
+      eventDate: z.string().optional()
+    })
+  })
+})
+
+const ContentGenerationRequest = z.object({
+  operation: z.literal('content-generation'),
+  data: z.object({
+    type: z.enum(['blog_post', 'product_description', 'social_media', 'email_content', 'seo_copy']),
+    topic: z.string(),
+    keywords: z.array(z.string()).optional(),
+    targetAudience: z.string().optional(),
+    tone: z.enum(['professional', 'casual', 'technical', 'marketing']).default('professional'),
+    length: z.enum(['short', 'medium', 'long']).default('medium')
+  })
+})
+
+const CustomerSupportRequest = z.object({
+  operation: z.literal('customer-support'),
+  data: z.object({
+    customerId: z.string().optional(),
+    customerEmail: z.string().email(),
+    subject: z.string(),
+    message: z.string(),
+    category: z.enum(['technical', 'billing', 'equipment', 'general']).optional(),
+    priority: z.enum(['low', 'medium', 'high', 'urgent']).default('medium')
+  })
+})
+
+const AIRequest = z.discriminatedUnion('operation', [
+  LeadQualificationRequest,
+  ContentGenerationRequest,
+  CustomerSupportRequest
+])
+
+/**
+ * POST /api/ai - Execute AI operations
+ */
+export async function POST(req: NextRequest) {
+  try {
+    // Parse and validate request
+    const body = await req.json()
+    const validatedRequest = AIRequest.parse(body)
+
+    // Rate limiting check (simplified)
+    const clientIP = req.headers.get('x-forwarded-for') || 'unknown'
+    const rateLimitKey = `ai_requests:${clientIP}`
+
+    // In production, implement proper rate limiting with Redis/Upstash
+
+    let result
+
+    switch (validatedRequest.operation) {
+      case 'lead-qualification':
+        result = await leadQualificationFlow(validatedRequest.data)
+        break
+
+      case 'content-generation':
+        result = await contentGenerationFlow(validatedRequest.data)
+        break
+
+      case 'customer-support':
+        result = await customerSupportFlow(validatedRequest.data)
+        break
+
+      default:
+        return NextResponse.json(
+          { error: 'Unknown AI operation' },
+          { status: 400 }
+        )
+    }
+
+    // Log successful operation
+    console.log(`AI operation ${validatedRequest.operation} completed successfully`)
+
+    return NextResponse.json({
+      success: true,
+      operation: validatedRequest.operation,
+      result,
+      timestamp: new Date().toISOString()
+    })
+
+  } catch (error) {
+    console.error('AI API error:', error)
+
+    // Log error to database
+    try {
+      await supabase
+        .from('ai_operation_costs')
+        .insert({
+          operation_type: 'api_error',
+          model_used: 'api',
+          cost_cents: 0,
+          success: false,
+          metadata: {
+            error: error.message,
+            timestamp: new Date().toISOString()
+          }
+        })
+    } catch (logError) {
+      console.error('Failed to log error:', logError)
+    }
+
+    if (error instanceof z.ZodError) {
+      return NextResponse.json(
+        { error: 'Invalid request format', details: error.errors },
+        { status: 400 }
+      )
+    }
+
+    return NextResponse.json(
+      { error: 'Internal server error', message: error.message },
+      { status: 500 }
+    )
+  }
+}
+
+/**
+ * GET /api/ai - Get AI operation status and metrics
+ */
+export async function GET(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url)
+    const operation = searchParams.get('operation')
+    const timeframe = searchParams.get('timeframe') || '24h'
+
+    let query = supabase
+      .from('ai_operation_costs')
+      .select('*')
+      .order('created_at', { ascending: false })
+
+    // Filter by operation type if specified
+    if (operation) {
+      query = query.eq('operation_type', operation)
+    }
+
+    // Filter by timeframe
+    const now = new Date()
+    let since = new Date()
+
+    switch (timeframe) {
+      case '1h':
+        since.setHours(now.getHours() - 1)
+        break
+      case '24h':
+        since.setDate(now.getDate() - 1)
+        break
+      case '7d':
+        since.setDate(now.getDate() - 7)
+        break
+      case '30d':
+        since.setDate(now.getDate() - 30)
+        break
+      default:
+        since.setDate(now.getDate() - 1)
+    }
+
+    query = query.gte('created_at', since.toISOString())
+
+    const { data: operations, error } = await query.limit(100)
+
+    if (error) {
+      throw error
+    }
+
+    // Calculate metrics
+    const totalOperations = operations.length
+    const successfulOperations = operations.filter(op => op.success).length
+    const totalCostCents = operations.reduce((sum, op) => sum + (op.cost_cents || 0), 0)
+    const averageCostCents = totalOperations > 0 ? totalCostCents / totalOperations : 0
+
+    const operationBreakdown = operations.reduce((acc, op) => {
+      acc[op.operation_type] = (acc[op.operation_type] || 0) + 1
+      return acc
+    }, {} as Record<string, number>)
+
+    return NextResponse.json({
+      success: true,
+      metrics: {
+        timeframe,
+        totalOperations,
+        successfulOperations,
+        successRate: totalOperations > 0 ? successfulOperations / totalOperations : 0,
+        totalCostCents,
+        totalCostDollars: totalCostCents / 100,
+        averageCostCents,
+        operationBreakdown
+      },
+      recentOperations: operations.slice(0, 10)
+    })
+
+  } catch (error) {
+    console.error('AI metrics API error:', error)
+    return NextResponse.json(
+      { error: 'Failed to retrieve AI metrics' },
+      { status: 500 }
+    )
+  }
+}
+
+/**
+ * OPTIONS /api/ai - CORS preflight
+ */
+export async function OPTIONS() {
+  return new NextResponse(null, {
+    status: 200,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    },
+  })
+}

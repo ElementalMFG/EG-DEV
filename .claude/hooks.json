@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "user-prompt-submit": {
+      "script": "bash .claude/hooks/validate-story-progress.sh",
+      "description": "Validate story progress and requirements before executing development tasks"
+    },
+    "tool-call-before": {
+      "script": "bash .claude/hooks/pre-development-check.sh",
+      "description": "Check MCP server connections and story status before major development operations"
+    },
+    "tool-call-after": {
+      "script": "bash .claude/hooks/post-development-update.sh",
+      "description": "Update story progress and run quality checks after development tasks"
+    }
+  }
+}

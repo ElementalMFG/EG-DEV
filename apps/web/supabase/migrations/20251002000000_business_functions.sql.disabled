@@ -1,0 +1,609 @@
+-- ===========================================================================
+-- EG Sound and Lighting - Business Functions
+-- Complex business logic and calculations
+-- ===========================================================================
+
+-- ===========================================================================
+-- ORDER MANAGEMENT FUNCTIONS
+-- ===========================================================================
+
+/**
+ * Calculate order total with tier-based discounts and tax
+ * @param p_order_id - Order ID
+ * @returns JSONB with subtotal, discount, tax, total
+ */
+CREATE OR REPLACE FUNCTION calculate_order_total(
+  p_order_id UUID
+) RETURNS JSONB AS $$
+DECLARE
+  v_customer_tier TEXT;
+  v_subtotal DECIMAL(10,2);
+  v_discount_percent DECIMAL(5,2);
+  v_discount_amount DECIMAL(10,2);
+  v_tax_amount DECIMAL(10,2);
+  v_total DECIMAL(10,2);
+  v_result JSONB;
+BEGIN
+  -- Get order subtotal and customer tier
+  SELECT
+    SUM(oi.unit_price * oi.quantity),
+    c.customer_tier
+  INTO v_subtotal, v_customer_tier
+  FROM order_items oi
+  JOIN orders o ON oi.order_id = o.id
+  JOIN customers c ON o.customer_id = c.id
+  WHERE oi.order_id = p_order_id
+  GROUP BY c.customer_tier;
+
+  -- Apply tier-based discount
+  v_discount_percent := CASE v_customer_tier
+    WHEN 'vip' THEN 20.00
+    WHEN 'enterprise' THEN 15.00
+    WHEN 'pro' THEN 10.00
+    ELSE 0
+  END;
+
+  v_discount_amount := (v_subtotal * v_discount_percent / 100);
+  v_tax_amount := ((v_subtotal - v_discount_amount) * 0.10);  -- 10% tax
+  v_total := v_subtotal - v_discount_amount + v_tax_amount;
+
+  v_result := jsonb_build_object(
+    'subtotal', v_subtotal,
+    'discount_percent', v_discount_percent,
+    'discount_amount', v_discount_amount,
+    'tax_amount', v_tax_amount,
+    'total', v_total,
+    'customer_tier', v_customer_tier
+  );
+
+  RETURN v_result;
+END;
+$$ LANGUAGE plpgsql;
+
+COMMENT ON FUNCTION calculate_order_total IS 'Calculate order total with tier-based discounts and tax';
+
+/**
+ * Update order totals after items change
+ * Trigger function to recalculate order totals
+ */
+CREATE OR REPLACE FUNCTION update_order_totals()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_totals JSONB;
+BEGIN
+  -- Calculate new totals
+  v_totals := calculate_order_total(NEW.order_id);
+
+  -- Update order record
+  UPDATE orders SET
+    subtotal = (v_totals->>'subtotal')::DECIMAL,
+    discount_amount = (v_totals->>'discount_amount')::DECIMAL,
+    tax_amount = (v_totals->>'tax_amount')::DECIMAL,
+    total_amount = (v_totals->>'total')::DECIMAL,
+    updated_at = NOW()
+  WHERE id = NEW.order_id;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Create trigger for order items
+DROP TRIGGER IF EXISTS trigger_update_order_totals ON order_items;
+CREATE TRIGGER trigger_update_order_totals
+  AFTER INSERT OR UPDATE OR DELETE ON order_items
+  FOR EACH ROW
+  EXECUTE FUNCTION update_order_totals();
+
+COMMENT ON FUNCTION update_order_totals IS 'Automatically recalculate order totals when items change';
+
+-- ===========================================================================
+-- RENTAL AVAILABILITY FUNCTIONS
+-- ===========================================================================
+
+/**
+ * Check rental equipment availability for date range
+ * @param p_equipment_id - Equipment ID
+ * @param p_start_date - Rental start date
+ * @param p_end_date - Rental end date
+ * @returns Available quantity
+ */
+CREATE OR REPLACE FUNCTION check_rental_availability(
+  p_equipment_id UUID,
+  p_start_date TIMESTAMPTZ,
+  p_end_date TIMESTAMPTZ
+) RETURNS INTEGER AS $$
+DECLARE
+  v_total_quantity INTEGER;
+  v_rented_quantity INTEGER;
+  v_available INTEGER;
+BEGIN
+  -- Get total quantity
+  SELECT quantity_available INTO v_total_quantity
+  FROM equipment
+  WHERE id = p_equipment_id;
+
+  -- Get quantity already rented for overlapping dates
+  SELECT COALESCE(SUM(ri.quantity), 0) INTO v_rented_quantity
+  FROM rental_items ri
+  JOIN rentals r ON ri.rental_id = r.id
+  WHERE ri.equipment_id = p_equipment_id
+    AND r.status NOT IN ('cancelled', 'returned')
+    AND (r.start_date, r.end_date) OVERLAPS (p_start_date, p_end_date);
+
+  v_available := v_total_quantity - v_rented_quantity;
+
+  RETURN GREATEST(v_available, 0);
+END;
+$$ LANGUAGE plpgsql;
+
+COMMENT ON FUNCTION check_rental_availability IS 'Check available quantity of equipment for rental period';
+
+/**
+ * Validate rental before creation
+ * Ensures equipment is available for requested dates
+ */
+CREATE OR REPLACE FUNCTION validate_rental_availability()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_available INTEGER;
+  v_rental_start TIMESTAMPTZ;
+  v_rental_end TIMESTAMPTZ;
+BEGIN
+  -- Get rental dates
+  SELECT start_date, end_date INTO v_rental_start, v_rental_end
+  FROM rentals
+  WHERE id = NEW.rental_id;
+
+  -- Check availability
+  v_available := check_rental_availability(
+    NEW.equipment_id,
+    v_rental_start,
+    v_rental_end
+  );
+
+  IF v_available < NEW.quantity THEN
+    RAISE EXCEPTION 'Insufficient equipment available. Requested: %, Available: %',
+      NEW.quantity, v_available;
+  END IF;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Create trigger for rental items
+DROP TRIGGER IF EXISTS trigger_validate_rental_availability ON rental_items;
+CREATE TRIGGER trigger_validate_rental_availability
+  BEFORE INSERT OR UPDATE ON rental_items
+  FOR EACH ROW
+  EXECUTE FUNCTION validate_rental_availability();
+
+COMMENT ON FUNCTION validate_rental_availability IS 'Validates rental availability before booking';
+
+-- ===========================================================================
+-- PRICING FUNCTIONS
+-- ===========================================================================
+
+/**
+ * Get customer-specific price for equipment
+ * @param p_customer_id - Customer ID
+ * @param p_equipment_id - Equipment ID
+ * @param p_base_price - Base price
+ * @returns Discounted price
+ */
+CREATE OR REPLACE FUNCTION get_customer_price(
+  p_customer_id UUID,
+  p_equipment_id UUID,
+  p_base_price DECIMAL
+) RETURNS DECIMAL AS $$
+DECLARE
+  v_tier TEXT;
+  v_discount DECIMAL;
+  v_final_price DECIMAL;
+BEGIN
+  -- Get customer tier
+  SELECT customer_tier INTO v_tier
+  FROM customers
+  WHERE id = p_customer_id;
+
+  -- Apply tier-based discount
+  v_discount := CASE v_tier
+    WHEN 'vip' THEN 0.20
+    WHEN 'enterprise' THEN 0.15
+    WHEN 'pro' THEN 0.10
+    ELSE 0
+  END;
+
+  v_final_price := p_base_price * (1 - v_discount);
+
+  RETURN ROUND(v_final_price, 2);
+END;
+$$ LANGUAGE plpgsql;
+
+COMMENT ON FUNCTION get_customer_price IS 'Calculate tier-based pricing for customer';
+
+/**
+ * Calculate rental cost for date range
+ * @param p_equipment_id - Equipment ID
+ * @param p_start_date - Start date
+ * @param p_end_date - End date
+ * @param p_customer_id - Customer ID
+ * @returns Rental cost
+ */
+CREATE OR REPLACE FUNCTION calculate_rental_cost(
+  p_equipment_id UUID,
+  p_start_date TIMESTAMPTZ,
+  p_end_date TIMESTAMPTZ,
+  p_customer_id UUID
+) RETURNS JSONB AS $$
+DECLARE
+  v_daily_rate DECIMAL;
+  v_weekly_rate DECIMAL;
+  v_days INTEGER;
+  v_weeks INTEGER;
+  v_remaining_days INTEGER;
+  v_cost DECIMAL;
+  v_result JSONB;
+BEGIN
+  -- Get equipment rates
+  SELECT price_per_day, price_per_week
+  INTO v_daily_rate, v_weekly_rate
+  FROM equipment
+  WHERE id = p_equipment_id;
+
+  -- Apply customer discount
+  v_daily_rate := get_customer_price(p_customer_id, p_equipment_id, v_daily_rate);
+  v_weekly_rate := get_customer_price(p_customer_id, p_equipment_id, v_weekly_rate);
+
+  -- Calculate duration
+  v_days := EXTRACT(day FROM (p_end_date - p_start_date));
+  v_weeks := v_days / 7;
+  v_remaining_days := v_days % 7;
+
+  -- Calculate cost (weekly rate is better value)
+  v_cost := (v_weeks * v_weekly_rate) + (v_remaining_days * v_daily_rate);
+
+  v_result := jsonb_build_object(
+    'equipment_id', p_equipment_id,
+    'days', v_days,
+    'weeks', v_weeks,
+    'remaining_days', v_remaining_days,
+    'daily_rate', v_daily_rate,
+    'weekly_rate', v_weekly_rate,
+    'total_cost', v_cost
+  );
+
+  RETURN v_result;
+END;
+$$ LANGUAGE plpgsql;
+
+COMMENT ON FUNCTION calculate_rental_cost IS 'Calculate rental cost with tier-based pricing';
+
+-- ===========================================================================
+-- INVENTORY MANAGEMENT FUNCTIONS
+-- ===========================================================================
+
+/**
+ * Update equipment availability after rental
+ * Decreases available quantity when rental is confirmed
+ */
+CREATE OR REPLACE FUNCTION update_equipment_availability()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_rental_status TEXT;
+BEGIN
+  -- Get rental status
+  SELECT status INTO v_rental_status
+  FROM rentals
+  WHERE id = NEW.rental_id;
+
+  -- Only affect availability for confirmed rentals
+  IF v_rental_status IN ('confirmed', 'in_progress') THEN
+    -- Decrease available quantity
+    UPDATE equipment
+    SET quantity_available = quantity_available - NEW.quantity
+    WHERE id = NEW.equipment_id;
+  END IF;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+/**
+ * Restore equipment availability after rental return
+ */
+CREATE OR REPLACE FUNCTION restore_equipment_availability()
+RETURNS TRIGGER AS $$
+BEGIN
+  -- When rental is returned or cancelled, restore availability
+  IF NEW.status IN ('returned', 'cancelled') AND OLD.status NOT IN ('returned', 'cancelled') THEN
+    UPDATE equipment e
+    SET quantity_available = quantity_available + ri.quantity
+    FROM rental_items ri
+    WHERE ri.rental_id = NEW.id
+      AND e.id = ri.equipment_id;
+  END IF;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Create triggers
+DROP TRIGGER IF EXISTS trigger_update_equipment_availability ON rental_items;
+CREATE TRIGGER trigger_update_equipment_availability
+  AFTER INSERT ON rental_items
+  FOR EACH ROW
+  EXECUTE FUNCTION update_equipment_availability();
+
+DROP TRIGGER IF EXISTS trigger_restore_equipment_availability ON rentals;
+CREATE TRIGGER trigger_restore_equipment_availability
+  AFTER UPDATE ON rentals
+  FOR EACH ROW
+  EXECUTE FUNCTION restore_equipment_availability();
+
+COMMENT ON FUNCTION update_equipment_availability IS 'Decrease equipment availability when rented';
+COMMENT ON FUNCTION restore_equipment_availability IS 'Restore equipment availability when returned';
+
+-- ===========================================================================
+-- CUSTOMER ANALYTICS FUNCTIONS
+-- ===========================================================================
+
+/**
+ * Calculate customer lifetime value
+ * @param p_customer_id - Customer ID
+ * @returns Lifetime value statistics
+ */
+CREATE OR REPLACE FUNCTION calculate_customer_ltv(
+  p_customer_id UUID
+) RETURNS JSONB AS $$
+DECLARE
+  v_total_orders INTEGER;
+  v_total_spent DECIMAL;
+  v_avg_order_value DECIMAL;
+  v_first_order_date TIMESTAMPTZ;
+  v_last_order_date TIMESTAMPTZ;
+  v_customer_age_days INTEGER;
+  v_result JSONB;
+BEGIN
+  -- Get order statistics
+  SELECT
+    COUNT(*),
+    COALESCE(SUM(total_amount), 0),
+    COALESCE(AVG(total_amount), 0),
+    MIN(created_at),
+    MAX(created_at)
+  INTO
+    v_total_orders,
+    v_total_spent,
+    v_avg_order_value,
+    v_first_order_date,
+    v_last_order_date
+  FROM orders
+  WHERE customer_id = p_customer_id
+    AND status = 'completed';
+
+  -- Calculate customer age in days
+  v_customer_age_days := EXTRACT(day FROM (NOW() - v_first_order_date));
+
+  v_result := jsonb_build_object(
+    'customer_id', p_customer_id,
+    'total_orders', v_total_orders,
+    'total_spent', v_total_spent,
+    'avg_order_value', v_avg_order_value,
+    'first_order_date', v_first_order_date,
+    'last_order_date', v_last_order_date,
+    'customer_age_days', v_customer_age_days,
+    'avg_days_between_orders', CASE
+      WHEN v_total_orders > 1 THEN v_customer_age_days / (v_total_orders - 1)
+      ELSE NULL
+    END
+  );
+
+  RETURN v_result;
+END;
+$$ LANGUAGE plpgsql;
+
+COMMENT ON FUNCTION calculate_customer_ltv IS 'Calculate customer lifetime value statistics';
+
+/**
+ * Get customer engagement score (0-100)
+ * Based on orders, rentals, and activity
+ */
+CREATE OR REPLACE FUNCTION get_customer_engagement_score(
+  p_customer_id UUID
+) RETURNS INTEGER AS $$
+DECLARE
+  v_order_count INTEGER;
+  v_rental_count INTEGER;
+  v_days_since_last_order INTEGER;
+  v_review_count INTEGER;
+  v_score INTEGER := 0;
+BEGIN
+  -- Count orders
+  SELECT COUNT(*) INTO v_order_count
+  FROM orders
+  WHERE customer_id = p_customer_id
+    AND created_at > NOW() - INTERVAL '12 months';
+
+  -- Count rentals
+  SELECT COUNT(*) INTO v_rental_count
+  FROM rentals
+  WHERE customer_id = p_customer_id
+    AND created_at > NOW() - INTERVAL '12 months';
+
+  -- Days since last order
+  SELECT EXTRACT(day FROM (NOW() - MAX(created_at)))
+  INTO v_days_since_last_order
+  FROM orders
+  WHERE customer_id = p_customer_id;
+
+  -- Count reviews
+  SELECT COUNT(*) INTO v_review_count
+  FROM customer_reviews
+  WHERE customer_id = p_customer_id;
+
+  -- Calculate score components
+  v_score := v_score + LEAST(v_order_count * 5, 30);  -- Max 30 points
+  v_score := v_score + LEAST(v_rental_count * 3, 20); -- Max 20 points
+  v_score := v_score + LEAST(v_review_count * 5, 10); -- Max 10 points
+
+  -- Recency bonus (max 40 points)
+  IF v_days_since_last_order IS NOT NULL THEN
+    IF v_days_since_last_order < 30 THEN
+      v_score := v_score + 40;
+    ELSIF v_days_since_last_order < 90 THEN
+      v_score := v_score + 30;
+    ELSIF v_days_since_last_order < 180 THEN
+      v_score := v_score + 20;
+    ELSIF v_days_since_last_order < 365 THEN
+      v_score := v_score + 10;
+    END IF;
+  END IF;
+
+  RETURN LEAST(v_score, 100);
+END;
+$$ LANGUAGE plpgsql;
+
+COMMENT ON FUNCTION get_customer_engagement_score IS 'Calculate customer engagement score (0-100)';
+
+-- ===========================================================================
+-- SEARCH AND FILTERING FUNCTIONS
+-- ===========================================================================
+
+/**
+ * Search equipment with filters and ranking
+ * @param p_search_term - Search term
+ * @param p_category_id - Category filter (optional)
+ * @param p_min_price - Minimum price (optional)
+ * @param p_max_price - Maximum price (optional)
+ * @returns Ranked equipment results
+ */
+CREATE OR REPLACE FUNCTION search_equipment(
+  p_search_term TEXT DEFAULT NULL,
+  p_category_id UUID DEFAULT NULL,
+  p_min_price DECIMAL DEFAULT NULL,
+  p_max_price DECIMAL DEFAULT NULL,
+  p_limit INTEGER DEFAULT 50
+) RETURNS TABLE (
+  equipment_id UUID,
+  name TEXT,
+  description TEXT,
+  price_per_day DECIMAL,
+  sale_price DECIMAL,
+  quantity_available INTEGER,
+  rank REAL
+) AS $$
+BEGIN
+  RETURN QUERY
+  SELECT
+    e.id,
+    e.name,
+    e.description,
+    e.price_per_day,
+    e.sale_price,
+    e.quantity_available,
+    ts_rank(
+      to_tsvector('english', e.name || ' ' || COALESCE(e.description, '')),
+      plainto_tsquery('english', COALESCE(p_search_term, ''))
+    ) as rank
+  FROM equipment e
+  WHERE
+    (p_search_term IS NULL OR
+     to_tsvector('english', e.name || ' ' || COALESCE(e.description, '')) @@
+     plainto_tsquery('english', p_search_term))
+    AND (p_category_id IS NULL OR e.category_id = p_category_id)
+    AND (p_min_price IS NULL OR e.sale_price >= p_min_price)
+    AND (p_max_price IS NULL OR e.sale_price <= p_max_price)
+    AND e.status = 'available'
+  ORDER BY rank DESC, e.name
+  LIMIT p_limit;
+END;
+$$ LANGUAGE plpgsql;
+
+COMMENT ON FUNCTION search_equipment IS 'Full-text search equipment with filters and ranking';
+
+-- ===========================================================================
+-- NOTIFICATION FUNCTIONS
+-- ===========================================================================
+
+/**
+ * Queue customer notification
+ * Helper to insert notification with proper defaults
+ */
+CREATE OR REPLACE FUNCTION queue_customer_notification(
+  p_customer_id UUID,
+  p_type TEXT,
+  p_title TEXT,
+  p_message TEXT,
+  p_priority TEXT DEFAULT 'normal'
+) RETURNS UUID AS $$
+DECLARE
+  v_notification_id UUID;
+BEGIN
+  INSERT INTO customer_notifications (
+    customer_id,
+    type,
+    title,
+    message,
+    priority,
+    status
+  ) VALUES (
+    p_customer_id,
+    p_type,
+    p_title,
+    p_message,
+    p_priority,
+    'unread'
+  )
+  RETURNING id INTO v_notification_id;
+
+  RETURN v_notification_id;
+END;
+$$ LANGUAGE plpgsql;
+
+COMMENT ON FUNCTION queue_customer_notification IS 'Queue notification for customer';
+
+-- ===========================================================================
+-- INDEXES FOR PERFORMANCE
+-- ===========================================================================
+
+-- Customer tier index for pricing queries
+CREATE INDEX IF NOT EXISTS idx_customers_tier ON customers(customer_tier);
+
+-- Order status and payment status for filtering
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status, payment_status);
+CREATE INDEX IF NOT EXISTS idx_orders_customer_created ON orders(customer_id, created_at DESC);
+
+-- Rental date range for availability queries
+CREATE INDEX IF NOT EXISTS idx_rentals_dates ON rentals(start_date, end_date);
+CREATE INDEX IF NOT EXISTS idx_rentals_status ON rentals(status);
+
+-- Equipment search
+CREATE INDEX IF NOT EXISTS idx_equipment_name_trgm ON equipment USING gin(name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_equipment_category_status ON equipment(category_id, status);
+
+-- Notification queue for processing
+CREATE INDEX IF NOT EXISTS idx_notification_queue_status_priority
+  ON notification_queue(status, priority, scheduled_for);
+
+-- ===========================================================================
+-- SUMMARY
+-- ===========================================================================
+
+DO $$
+BEGIN
+  RAISE NOTICE '========================================';
+  RAISE NOTICE 'Business Functions Migration Complete';
+  RAISE NOTICE '========================================';
+  RAISE NOTICE 'Functions Created:';
+  RAISE NOTICE '  - Order management (2)';
+  RAISE NOTICE '  - Rental availability (2)';
+  RAISE NOTICE '  - Pricing functions (2)';
+  RAISE NOTICE '  - Inventory management (2)';
+  RAISE NOTICE '  - Customer analytics (2)';
+  RAISE NOTICE '  - Search functions (1)';
+  RAISE NOTICE '  - Notification helpers (1)';
+  RAISE NOTICE '';
+  RAISE NOTICE 'Triggers Created: 4';
+  RAISE NOTICE 'Indexes Created: 8';
+  RAISE NOTICE '========================================';
+END $$;

@@ -1,0 +1,32 @@
+{
+  "mcpServers": {
+    "supabase": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@supabase/mcp-server-supabase@latest",
+        "--project-ref=camfzsdrrslkvsgcmyxm"
+      ],
+      "env": {
+        "SUPABASE_ACCESS_TOKEN": "sbp_30cc8ef7bc955187cf0ad6257ab226e1e4a12a0e"
+      }
+    },
+    "shadcn-ui": {
+      "command": "npx",
+      "args": [
+        "shadcn@latest",
+        "mcp"
+      ]
+    },
+    "genkit": {
+      "type": "stdio",
+      "command": "genkit",
+      "args": [
+        "mcp",
+        "--local",
+        "/home/dylan/projects/EG Sound and Lighting"
+      ],
+      "env": {}
+    }
+  }
+}

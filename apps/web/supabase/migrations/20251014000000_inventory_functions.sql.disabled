@@ -1,0 +1,85 @@
+-- Inventory Management Functions
+-- Functions for managing equipment inventory
+
+-- Function to deduct inventory when items are sold
+CREATE OR REPLACE FUNCTION deduct_inventory(
+  p_equipment_id UUID,
+  p_quantity INTEGER
+)
+RETURNS VOID AS $$
+BEGIN
+  UPDATE equipment
+  SET
+    quantity_available = quantity_available - p_quantity,
+    updated_at = NOW()
+  WHERE id = p_equipment_id
+    AND quantity_available >= p_quantity;
+
+  -- Check if update was successful
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Insufficient inventory for equipment %', p_equipment_id;
+  END IF;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Function to restore inventory (for order cancellations or returns)
+CREATE OR REPLACE FUNCTION restore_inventory(
+  p_equipment_id UUID,
+  p_quantity INTEGER
+)
+RETURNS VOID AS $$
+BEGIN
+  UPDATE equipment
+  SET
+    quantity_available = quantity_available + p_quantity,
+    updated_at = NOW()
+  WHERE id = p_equipment_id;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Function to check inventory availability
+CREATE OR REPLACE FUNCTION check_inventory_available(
+  p_equipment_id UUID,
+  p_quantity INTEGER
+)
+RETURNS BOOLEAN AS $$
+DECLARE
+  v_available INTEGER;
+BEGIN
+  SELECT quantity_available INTO v_available
+  FROM equipment
+  WHERE id = p_equipment_id;
+
+  RETURN v_available >= p_quantity;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Function to get low stock items
+CREATE OR REPLACE FUNCTION get_low_stock_items(p_threshold INTEGER DEFAULT 5)
+RETURNS TABLE (
+  equipment_id UUID,
+  equipment_name TEXT,
+  category TEXT,
+  quantity_available INTEGER,
+  quantity_total INTEGER
+) AS $$
+BEGIN
+  RETURN QUERY
+  SELECT
+    id,
+    name,
+    category,
+    equipment.quantity_available,
+    quantity_total
+  FROM equipment
+  WHERE quantity_available <= p_threshold
+    AND quantity_available > 0
+  ORDER BY quantity_available ASC;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Comment functions
+COMMENT ON FUNCTION deduct_inventory IS 'Deducts inventory quantity when items are sold';
+COMMENT ON FUNCTION restore_inventory IS 'Restores inventory quantity for cancellations/returns';
+COMMENT ON FUNCTION check_inventory_available IS 'Checks if sufficient inventory is available';
+COMMENT ON FUNCTION get_low_stock_items IS 'Returns equipment with low stock levels';

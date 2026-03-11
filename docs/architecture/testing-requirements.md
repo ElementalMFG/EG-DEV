@@ -1,0 +1,3 @@
+# Testing Requirements
+
+Tests will be co-located with the code they are testing. **Vitest** and **React Testing Library** will be used for unit and component testing. End-to-end tests will be performed using **Playwright** to ensure that complex agentic workflows, LLMO optimization features, AI content generation, and automated business processes function correctly and as expected. Testing will include validation of structured data markup, conversational query responses, and AI assistant integration compatibility.

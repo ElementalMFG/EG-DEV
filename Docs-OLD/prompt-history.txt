@@ -1,0 +1,110 @@
+
+
+
+these types of UI/UE/frontend apps are currently a common and leading practice to ensure a site has an impressive and cutting edge,             │
+│   visually striking UI/UE) (these practices adn styles, etc are being used currently anf are a leading edge standard that you should make         │
+│   sure you have a full understanding of so that you can ensure that you understand correctly what i am asking for and do not miss the point       │
+│   or misunderstand) the bootom line is to mak sure you plan the UI/UE and Styling/etc to be the best it can be without causing issues or          │
+│   overcomplicating all while ensureing that you dont sacrifice fucntionlity or features/capabilities and proprely design is to be                 │
+│   interactive/reactive/styled in a visually apealling and captivating and high quality and even creative/or cutting edge way. the most            │
+│   important thing to is that us use and design everythign proerply to ensure that SHADCN is used effectively to creat the UI and alos make        │
+│   sure you also cover/include/carry out the desing/planning/developement of everythign compeltley and correclty and do nto leave anythign         │
+│   out and ensure that you design all components and things liek blocks or whatever you useto be built correclty and completley  wihtout           │
+│   errors or issues using SHADCN     
+
+
+ 2 ok that all looks great. the only thing i am wondering about is ith the actual main pages you have planned out are actually what we had       │
+│   originally planned and if they are appropriate/suffecient /and/or ideal for the core pages that should be present/created initially.            │
+│   please anylise the PRD, project brief, and architecture files that are sved in the Docs directory that we created earlier , make sure           │
+│   that you are including everyhtign that we have come up with so far as well as ensure nothing is missing from the current                        │
+│   plans/contect/ect that was present in the original files we created to outline the complete planning/specs/etc/and developement or out          │
+│   app. alos if the pages are didferent that we had palned in the original prd/brioef/architecture files then we need to make sure that we         │
+│   align what ww have not wiht that and ensure that we are creating the pages correctly to be what need and what is actually most necisarry        │
+│   and useful fpr the purpose of the developement and stucture and fucntionality of this app along wiht the buisnes of EG sound and lighting       │
+│   and what the do/provide/ect.   the rest of the things about the    ││    other things such as  ui sounds good but i would like to make          │
+│   sure that you designe/structure/develop/style the       ││    UI/frontend to mathc/meet all of the necisarry standards that should be considered and met all while enusreing that   ││    you make the UI as modern and high quility when it comes to things liek style and           │
+│   animations(thigns like use of high  ││    quality and effective/appealing animations and/or viduals should be done in a way that ensure         │
+│   the ui is as visually   ││    apealing and interactive, consisting of animations/visualas that are on par with the latest and best              │
+│   UI/UE/Styling    ││    standards like web3 or use of 3d stylign like threejs(not that you should incldiue 3d animations unless necisarry,       │
+│      ││    but these types of UI/UE/frontend apps are currently a common and leading practice to ensure a site has an impressive ││     and       │
+│   cutting edge, visually striking UI/UE) (these practices adn styles, etc are being used currently anf are a       ││    leading edge             │
+│   standard that you should make sure you have a full understanding of so that you can ensure that you      ││    understand correctly what        │
+│   i am asking for and do not miss the point or misunderstand) the bootom line is to mak sure  ││    you plan the UI/UE and Styling/etc to         │
+│   be the best it can be without causing issues or overcomplicating all while      ││    ensureing that you dont sacrifice fucntionlity or         │
+│   features/capabilities and proprely design is to be                  ││    interactive/reactive/styled in a visually apealling and               │
+│   captivating and high quality and even creative/or cutting     ││    edge way. the most important thing to is that us use and design             │
+│   everythign proerply to ensure that SHADCN is used     ││    effectively to creat the UI and alos make sure you also cover/include/carry         │
+│   out the desing/planning/developement of   ││    everythign compeltley and correclty and do nto leave anythign out and ensure that you           │
+│   design all components and       ││    things liek blocks or whatever you useto be built correclty and completley  wihtout errors or             │
+│   issues using SHADCN             
+
+│ > design all components and       ││    things liek blocks or whatever you useto be built correclty and completley  wihtout errors or             │
+│   issues using SHADCN   
+
+
+│ > │ > │ > yes please make sure we have planened out everythign completely and that we create all story files and validate that all story files are  created in total and are correct and proper and that the all steps zto creat the app is covered completely. make sure nothing is left out       │
+│   and that you have not missed anything and are fully aware of all of our documents and everything that you need to know to ensure you have       │
+│   total awareness of what the app consists of and how it works from uinfrastuctrure to Ui (especially ensur eyou created all stories/tasks        │
+│   and any other info that is necisarry to make sure you create the most efficient and high quality and visually appealing and visually            │
+│   captivating UI that is on par with all necisarry standars that should be followed/adhered to when it come to creating a UI using SHADCN         │
+│   and how to fpropelry creat the UI wiht CHADCN and frontend with this and Next JS as well as any ohter thing that shgould be followed an         │
+│   planned from user journies and flows to all components and pages and content and structure as well as pretty much any other thing that          │
+│   should be also considered(i dont have the ability to list every single thing that needs to be listed to make sure you use your intuition        │
+│   and best judgement to propely determin everythign that i may not have mentioned but should be included and considered fro the correct and       │
+│   complete developement of the app and the creation of the story files that are totally complete and cover everyhting that should be    covered to whatever extent/degree is necisarry to ensure that nothing is missing and everything is propelry planned out and specified and       │
+│   coverered and/or etc. in the story files and all story files are correct/complete and created wiht nothign missing. please make sure you        │
+│   have full awarenes and context necisarry to create and carry out everythign correctly without missing anything or doing anyhting                │
+│   incorrecly and ensure that all story files are corretc and compele and collectivley cover everythign that is necisarry and are all              │
+│   compatible and that the stories are sufficent to be used to develope the app in totallity and correctly and that all thigns are done the        │
+│   way we need them to be done to creat the most ideal and effective/efficient/not                                                                 │
+│   overcomplicated/performant/capable/porwefull/complient/visually stunning/accessable/mobile compatible/reactive/includign the top of the         │
+│   line, most ideal and newest industry leading (tech/practices/structure/content/flows/standards/and any other thigns that should be              │
+│   considered and be on par with to ensure the site its the best it can be and is as capable and function as it needs to be and would be           │
+│   valuable for it to be along wiht the ui and adherence to things liek ARIA and web 3 standards adn high quality animations that are as captivating and usefull as wellvisually impressive/creative/appealing/classy/interactive/effective for the purpose of the app/site and it       │
+│   capabilities/functionality/features and fit to the theme that would be on par with the best artistic/design                                     │
+│   theme/look/structure/flows/journies/look/vibe/use case/style/visual apeal/ that is consistent and what would best fit/match/represent the       │
+│   styling that is consistent wuth  sound and lighting and festivals and music/entertainment industry and  that should appeal the the target       │
+│   customers as well as a genreal users while makign sure it is not overcomplicated and doesnt require unnesisarry overhead or resources (         │
+│   for things such as  level high quality and trending/effective animations and components and ui structure and use of SHADCN and anythign         │
+│   else that will be used to creat the UI/front end) we ened to make sure all stories/documents/tasks/specifications/that are created as we        │
+│   complete the creation of all stories completley and correclty and carry out the developement, are propelry validated and follow best            │
+│   practice and collectivley work in harmony together to make up the app we are creatign and that nothing is missing or left out and that          │
+│   the stories can all be used to develope the app wihtout any issue and that all stories and task are compelete and work in harmony wiht eachother and are correct and including all that is necsarry to ensure everything is properly planned/designed/specified/covered  as much       │
+│   as is necisarry to ensure that the stories are totally sufficient to be used soley for the cevelopement of the app successfully and             │
+│   compeltlely wihtotu issue and ensure that it is production ready and meets alll other standards that are necisarry and should be                │
+│   considered/covered/aligned wiht(use your intuition and best jusdgnem along with the context and awareness you have of evryhting related         │
+│   to this project and the documents we have created like prd/brief/architecture/epics/shards/any othe documentation or info or data that          │
+│   would be useful or should be considered and included in you context or the documentation and all other things that may not have been            │
+│   metioned either but should be determined/identified and a way found to ensure these this are also included in your knowlege and                 │
+│   tasks/developement/creation of stories/developement of the app/reasearhc and validation and any other thing that could possibly be              │
+│   important that i just have failed to mention when it comes to  what we are trying to do and everythign that is necisarry  when it comes         │
+│   to developign this appp  
+
+
+
+
+> 2 ok that is good but you have only mentioned 3 target users/personas. you need to include as many as is practcal and ideal while               │
+│   ensureing they are accurate and useful/effective (you should still do any reasearch or analysis in what ever way you can that will allow you to determin what all target user would be the potential users that woul duse this site/app/products on the app/and/or services or any       │
+│   other thing that eg sound an lighting currently/primarily provide and overall provedes or will in the future. do what i snecisarry to           │
+│   determin and identify these target users/groups and ways to covert leads to conversionsions in as few clicks as possible and the most           │
+│   effective and ideal way according to standards for buisness/developement/marketing/social engeneering/SEO/(and ny ohter thing that i may        │
+│   not have mentioned but should also be included/determined/adhered to/etc).. the rest of the things about the other things such as  ui           │
+│   sounds good but i would like to make sure that you designe/structure/develop/style the UI/frontend to mathc/meet all of the necisarry           │
+│   standards that should be considered and met all while enusreing that you make the UI as modern and high quility when it comes to things         │
+│   liek style and animations(thigns like use of high quality and effective/appealing animations and/or viduals should be done in a way that        │
+│   ensure the ui is as visually apealing and interactive, consisting of animations/visualas that are on par with the latest and best               │
+│   UI/UE/Styling standards like web3 or use of 3d stylign like threejs(not that you should incldiue 3d animations unless necisarry, but  these types of UI/UE/frontend apps are currently a common and leading practice to ensure a site has an impressive and cutting edge,             │
+│   visually striking UI/UE) (these practices adn styles, etc are being used currently anf are a leading edge standard that you should make         │
+│   sure you have a full understanding of so that you can ensure that you understand correctly what i am asking for and do not miss the point       │
+│   or misunderstand) the bootom line is to mak sure you plan the UI/UE and Styling/etc to be the best it can be without causing issues or          │
+│   overcomplicating all while ensureing that you dont sacrifice fucntionlity or features/capabilities and proprely design is to be                 │
+│   interactive/reactive/styled in a visually apealling and captivating and high quality and even creative/or cutting edge way. the most            │
+│   important thing to is that us use and design everythign proerply to ensure that SHADCN is used effectively to creat the UI and alos make        │
+│   sure you also cover/include/carry out the desing/planning/developement of everythign compeltley and correclty and do nto leave anythign         │
+│   out and ensure that you design all components and things liek blocks or whatever you useto be built correclty and completley  wihtout           │
+│   errors or issues using SHADCN 
+
+
+consider any other alternative apps/site/software that are           │
+│   basically mainly just logistics and fleeet management software...                                                                               
+
