@@ -451,6 +451,7 @@ CREATE TABLE orders (
     status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'completed', 'cancelled', 'refunded')),
     payment_status TEXT DEFAULT 'pending' CHECK (payment_status IN ('pending', 'authorized', 'paid', 'failed', 'refunded', 'partial', 'disputed')),
     fulfillment_status TEXT DEFAULT 'pending' CHECK (fulfillment_status IN ('pending', 'processing', 'shipped', 'delivered', 'pickup_ready', 'completed')),
+    payment_method TEXT CHECK (payment_method IN ('credit_card', 'paypal', 'bank_transfer', 'cash', 'purchase_order')),
 
     -- Financial Information
     subtotal DECIMAL(10,2) NOT NULL,
@@ -882,7 +883,7 @@ CREATE TABLE rental_items (
     serial_number TEXT,
 
     -- Quantity Management
-    quantity_requested INTEGER NOT NULL CHECK (quantity_requested > 0),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
     quantity_allocated INTEGER DEFAULT 0,
     quantity_delivered INTEGER DEFAULT 0,
     quantity_returned INTEGER DEFAULT 0,
@@ -2420,9 +2421,47 @@ CREATE TRIGGER update_google_integrations_updated_at
 -- Story 1.3: Complete Database Schema Implementation
 -- ===========================================================================
 
+-- Equipment categories with hierarchical structure
+CREATE TABLE equipment_categories (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+
+    -- Category Information
+    name TEXT NOT NULL,
+    slug TEXT UNIQUE NOT NULL,
+    description TEXT,
+
+    -- Hierarchy
+    display_order INTEGER DEFAULT 0,
+    parent_category_id UUID REFERENCES equipment_categories(id) ON DELETE SET NULL,
+    level INTEGER DEFAULT 0,
+    sort_order INTEGER DEFAULT 0,
+
+    -- SEO and Display
+    meta_title TEXT,
+    meta_description TEXT,
+    featured_image_url TEXT,
+    icon_name TEXT,
+
+    -- Business Rules
+    commission_rate DECIMAL(5,4) DEFAULT 0.0000,
+    default_rental_period INTEGER DEFAULT 1,
+    requires_deposit BOOLEAN DEFAULT TRUE,
+
+    -- Status
+    is_active BOOLEAN DEFAULT TRUE,
+    is_visible BOOLEAN DEFAULT TRUE,
+
+    -- Counts (maintained by triggers)
+    equipment_count INTEGER DEFAULT 0,
+    active_equipment_count INTEGER DEFAULT 0
+);
+
 -- Comprehensive equipment catalog with AI optimization and LLMO
 CREATE TABLE equipment (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    category_id UUID REFERENCES equipment_categories(id) ON DELETE SET NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 
@@ -2548,6 +2587,7 @@ CREATE TABLE equipment (
     is_new BOOLEAN DEFAULT FALSE,
     is_popular BOOLEAN DEFAULT FALSE,
     is_on_sale BOOLEAN DEFAULT FALSE,
+    status TEXT DEFAULT 'active' CHECK (status IN ('active', 'inactive', 'draft', 'archived')),
     sale_start_date DATE,
     sale_end_date DATE,
 
@@ -2695,41 +2735,7 @@ CREATE TABLE services (
     updated_by UUID -- Will reference admin_users(id)
 );
 
--- Equipment categories with hierarchical structure
-CREATE TABLE equipment_categories (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 
-    -- Category Information
-    name TEXT NOT NULL,
-    slug TEXT UNIQUE NOT NULL,
-    description TEXT,
-
-    -- Hierarchy
-    parent_category_id UUID REFERENCES equipment_categories(id) ON DELETE SET NULL,
-    level INTEGER DEFAULT 0,
-    sort_order INTEGER DEFAULT 0,
-
-    -- SEO and Display
-    meta_title TEXT,
-    meta_description TEXT,
-    featured_image_url TEXT,
-    icon_name TEXT,
-
-    -- Business Rules
-    commission_rate DECIMAL(5,4) DEFAULT 0.0000,
-    default_rental_period INTEGER DEFAULT 1,
-    requires_deposit BOOLEAN DEFAULT TRUE,
-
-    -- Status
-    is_active BOOLEAN DEFAULT TRUE,
-    is_visible BOOLEAN DEFAULT TRUE,
-
-    -- Counts (maintained by triggers)
-    equipment_count INTEGER DEFAULT 0,
-    active_equipment_count INTEGER DEFAULT 0
-);
 
 -- Product attributes for flexible specifications
 CREATE TABLE product_attributes (
@@ -5326,7 +5332,7 @@ CREATE INDEX IF NOT EXISTS idx_rentals_utilization ON rentals(
 
 CREATE INDEX IF NOT EXISTS idx_rental_items_equipment_performance ON rental_items(
     equipment_id, created_at DESC
-) INCLUDE (quantity_requested, total_item_cost)
+) INCLUDE (quantity, total_item_cost)
 WHERE equipment_id IS NOT NULL;
 
 -- Lead conversion analysis
@@ -6287,7 +6293,7 @@ GRANT EXECUTE ON FUNCTION public.has_permission TO authenticated;-- ============
 -- ===========================================================================
 
 -- Function to calculate customer tier based on spending and activity
-CREATE OR REPLACE FUNCTION calculate_customer_tier(customer_id UUID)
+CREATE OR REPLACE FUNCTION calculate_customer_tier(p_customer_id UUID)
 RETURNS TEXT AS $$
 DECLARE
     total_spent DECIMAL(10,2);
@@ -6312,7 +6318,7 @@ BEGIN
         loyalty_points
     FROM customers c
     LEFT JOIN loyalty_rewards lr ON lr.customer_id = c.id
-    WHERE c.id = customer_id;
+    WHERE c.id = p_customer_id;
 
     -- If customer not found, return retail
     IF total_spent IS NULL THEN
@@ -6336,7 +6342,7 @@ BEGIN
     UPDATE customers
     SET customer_tier = calculated_tier,
         updated_at = NOW()
-    WHERE id = customer_id
+    WHERE id = p_customer_id
     AND customer_tier != calculated_tier;
 
     RETURN calculated_tier;
@@ -6562,7 +6568,7 @@ BEGIN
     END IF;
 
     -- Calculate reserved quantity for the period
-    SELECT COALESCE(SUM(ri.quantity_requested), 0)
+    SELECT COALESCE(SUM(ri.quantity), 0)
     INTO reserved_quantity
     FROM rental_items ri
     JOIN rentals r ON r.id = ri.rental_id
@@ -6606,7 +6612,7 @@ BEGIN
     END IF;
 
     -- Calculate reserved quantity (confirmed but not picked up)
-    SELECT COALESCE(SUM(ri.quantity_requested), 0)
+    SELECT COALESCE(SUM(ri.quantity), 0)
     INTO total_reserved
     FROM rental_items ri
     JOIN rentals r ON r.id = ri.rental_id
@@ -6614,7 +6620,7 @@ BEGIN
     AND r.status = 'confirmed';
 
     -- Calculate actively rented quantity
-    SELECT COALESCE(SUM(ri.quantity_requested), 0)
+    SELECT COALESCE(SUM(ri.quantity), 0)
     INTO total_rented
     FROM rental_items ri
     JOIN rentals r ON r.id = ri.rental_id
@@ -7179,7 +7185,7 @@ BEGIN
         new_data,
         risk_level,
         COALESCE(
-            current_setting('request.headers', true)::json->>'x-forwarded-for',
+            NULLIF(split_part(current_setting('request.headers', true)::json->>'x-forwarded-for', ',', 1), '')::inet,
             inet_client_addr()
         ),
         COALESCE(
@@ -7221,14 +7227,14 @@ $$;
 CREATE OR REPLACE FUNCTION update_customer_totals()
 RETURNS TRIGGER AS $$
 DECLARE
-    customer_id UUID;
-    total_spent DECIMAL(10,2);
-    total_orders INTEGER;
+    v_customer_id UUID;
+    v_total_spent DECIMAL(10,2);
+    v_total_orders INTEGER;
 BEGIN
     -- Get customer_id from NEW or OLD record
-    customer_id := COALESCE(NEW.customer_id, OLD.customer_id);
+    v_customer_id := COALESCE(NEW.customer_id, OLD.customer_id);
 
-    IF customer_id IS NULL THEN
+    IF v_customer_id IS NULL THEN
         RETURN COALESCE(NEW, OLD);
     END IF;
 
@@ -7236,20 +7242,20 @@ BEGIN
     SELECT
         COALESCE(SUM(total_amount), 0),
         COUNT(*)
-    INTO total_spent, total_orders
+    INTO v_total_spent, v_total_orders
     FROM orders
-    WHERE customer_id = customer_id
+    WHERE customer_id = v_customer_id
     AND status NOT IN ('cancelled', 'refunded');
 
     -- Update customer record
     UPDATE customers SET
-        total_spent = total_spent,
-        total_orders = total_orders,
+        total_spent = v_total_spent,
+        total_orders = v_total_orders,
         updated_at = NOW()
-    WHERE id = customer_id;
+    WHERE id = v_customer_id;
 
     -- Recalculate customer tier
-    PERFORM calculate_customer_tier(customer_id);
+    PERFORM calculate_customer_tier(v_customer_id);
 
     RETURN COALESCE(NEW, OLD);
 END;
@@ -7281,22 +7287,24 @@ BEGIN
     END IF;
 
     -- Update each equipment's quantities and counts
-    FOREACH equipment_id IN ARRAY equipment_ids
-    LOOP
-        PERFORM update_equipment_quantities(equipment_id);
+    IF equipment_ids IS NOT NULL THEN
+        FOREACH equipment_id IN ARRAY equipment_ids
+        LOOP
+            PERFORM update_equipment_quantities(equipment_id);
 
-        -- Update rental count for completed rentals
-        UPDATE equipment SET
-            rental_count = (
-                SELECT COUNT(*)
-                FROM rental_items ri
-                JOIN rentals r ON r.id = ri.rental_id
-                WHERE ri.equipment_id = equipment_id
-                AND r.status = 'completed'
-            ),
-            updated_at = NOW()
-        WHERE id = equipment_id;
-    END LOOP;
+            -- Update rental count for completed rentals
+            UPDATE equipment SET
+                rental_count = (
+                    SELECT COUNT(*)
+                    FROM rental_items ri
+                    JOIN rentals r ON r.id = ri.rental_id
+                    WHERE ri.equipment_id = equipment_id
+                    AND r.status = 'completed'
+                ),
+                updated_at = NOW()
+            WHERE id = equipment_id;
+        END LOOP;
+    END IF;
 
     RETURN COALESCE(NEW, OLD);
 END;

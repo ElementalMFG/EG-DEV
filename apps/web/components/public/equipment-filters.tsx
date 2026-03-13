@@ -9,9 +9,10 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Slider } from '@/components/ui/slider'
 import { Search, X, SlidersHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 interface EquipmentFiltersProps {
+  initialFilters?: EquipmentFilterState
   onFilterChange?: (filters: EquipmentFilterState) => void
   className?: string
 }
@@ -19,33 +20,62 @@ interface EquipmentFiltersProps {
 export interface EquipmentFilterState {
   searchQuery: string
   categories: string[]
+  subcategories: string[]
   priceRange: [number, number]
   availability: 'all' | 'available' | 'reserved'
   brands: string[]
 }
 
 const CATEGORIES = [
-  { id: 'audio', label: 'Audio Systems', count: 150, icon: '🎵' },
-  { id: 'lighting', label: 'Lighting Equipment', count: 200, icon: '💡' },
-  { id: 'stage', label: 'Stage Equipment', count: 75, icon: '🎭' },
-  { id: 'dj', label: 'DJ Equipment', count: 100, icon: '🎧' },
-  { id: 'video', label: 'Video & Projection', count: 60, icon: '📽️' },
-  { id: 'power', label: 'Power & Cables', count: 300, icon: '⚡' },
+  { id: 'audio-systems', label: 'Audio Systems', count: 'Mics, Mixers, Speakers', icon: '🎵' },
+  { id: 'lighting', label: 'Lighting', count: 'Fixtures, Moving Heads', icon: '💡' },
+  { id: 'dj-equipment', label: 'DJ Gear', count: 'Decks, Mixers, CDJs', icon: '🎧' },
+  { id: 'video-equipment', label: 'Video & Projection', count: 'Projectors, LED Walls', icon: '📽️' },
+  { id: 'staging', label: 'Staging', count: 'Stages, Domes', icon: '🎭' },
+  { id: 'rigging', label: 'Rigging', count: 'Truss, Lifts', icon: '🏗️' },
+  { id: 'power', label: 'Power', count: 'Distros, Cables', icon: '⚡' },
+  { id: 'effects', label: 'Effects', count: 'Lasers, Cryo, Hazers', icon: '✨' },
 ]
 
 const BRANDS = [
-  'Yamaha', 'L-Acoustics', 'Chauvet', 'Martin', 'Pioneer',
-  'Shure', 'QSC', 'EV', 'JBL', 'Robe', 'Clay Paky', 'Allen & Heath'
-]
+  'Void', 'Pioneer', 'Midas', 'Behringer', 'Sennheiser', 'Shure', 
+  'Yamaha', 'Audix', 'Chauvet', 'Martin', 'ADJ', 'Grand MA', 
+  'Avolites', 'Panasonic', 'Epson', 'Da-Lite', 'Blackmagic', 
+  'QSC', 'JBL', 'EV', 'Robe', 'Clay Paky', 'Allen & Heath', 
+  'Motion Labs', 'Global Truss', 'Tomcat', 'ProX'
+].sort()
 
-export function EquipmentFilters({ onFilterChange, className }: EquipmentFiltersProps) {
-  const [filters, setFilters] = useState<EquipmentFilterState>({
+const SUBCATEGORIES: Record<string, string[]> = {
+  'audio-systems': ['Speakers & Subs', 'Mixers & Consoles', 'Microphones', 'DJ Controllers & Decks'],
+  'lighting': ['Fixtures & Moving Heads'],
+  'rigging': ['Truss Segments', 'Pins & Hardware', 'Lifts & Stands'],
+  'staging': ['Domes & Structures', 'Specialty Stages'],
+  'effects': ['Lasers', 'Cryo & CO2', 'Hazers & Fog'],
+  'power': ['Power Distribution'],
+  'video-equipment': ['LED Video Walls', 'Projectors'],
+  'dj-equipment': ['DJ Controllers & Decks']
+}
+
+export function EquipmentFilters({ initialFilters, onFilterChange, className }: EquipmentFiltersProps) {
+  const defaultFilters: EquipmentFilterState = {
     searchQuery: '',
     categories: [],
-    priceRange: [0, 1000],
+    subcategories: [],
+    priceRange: [0, 5000],
     availability: 'all',
     brands: [],
-  })
+  }
+
+  const [filters, setFilters] = useState<EquipmentFilterState>(
+    initialFilters ? { ...defaultFilters, ...initialFilters } : defaultFilters
+  )
+
+  // Sync with prop changes (e.g. from URL params)
+  useEffect(() => {
+    if (initialFilters) {
+      setFilters(prev => ({ ...defaultFilters, ...initialFilters }))
+    }
+  }, [initialFilters])
 
   const [showMobileFilters, setShowMobileFilters] = useState(false)
 
@@ -69,23 +99,24 @@ export function EquipmentFilters({ onFilterChange, className }: EquipmentFilters
     updateFilters({ brands: newBrands })
   }
 
+  const toggleSubcategory = (subId: string) => {
+    const newSubs = filters.subcategories.includes(subId)
+      ? filters.subcategories.filter(s => s !== subId)
+      : [...filters.subcategories, subId]
+    updateFilters({ subcategories: newSubs })
+  }
+
   const clearFilters = () => {
-    const clearedFilters: EquipmentFilterState = {
-      searchQuery: '',
-      categories: [],
-      priceRange: [0, 1000],
-      availability: 'all',
-      brands: [],
-    }
-    setFilters(clearedFilters)
-    onFilterChange?.(clearedFilters)
+    setFilters(defaultFilters)
+    onFilterChange?.(defaultFilters)
   }
 
   const activeFilterCount =
-    filters.categories.length +
-    filters.brands.length +
+    (filters.categories?.length || 0) +
+    (filters.subcategories?.length || 0) +
+    (filters.brands?.length || 0) +
     (filters.availability !== 'all' ? 1 : 0) +
-    (filters.priceRange[0] !== 0 || filters.priceRange[1] !== 1000 ? 1 : 0)
+    (filters.priceRange?.[0] !== 0 || filters.priceRange?.[1] !== 5000 ? 1 : 0)
 
   const filtersContent = (
     <div className="space-y-6">
@@ -153,13 +184,46 @@ export function EquipmentFilters({ onFilterChange, className }: EquipmentFilters
                 <span className="text-2xl">{category.icon}</span>
                 <div>
                   <div className="text-sm font-medium text-white">{category.label}</div>
-                  <div className="text-xs text-muted-foreground">{category.count} items</div>
+                  <div className="text-[10px] text-muted-foreground">{category.count}</div>
                 </div>
               </div>
             </div>
           ))}
         </div>
       </div>
+
+      {/* Subcategories (Dynamic) */}
+      {filters.categories.length > 0 && (
+        <div className="animate-in fade-in slide-in-from-top-2 duration-300">
+          <Label className="text-sm font-medium text-white mb-3 block">
+            Specific Types
+          </Label>
+          <div className="space-y-2 bg-black/20 p-3 rounded-lg border border-gray-800">
+            {Array.from(new Set(filters.categories.flatMap(catId => SUBCATEGORIES[catId] || []))).map((sub) => (
+              <div
+                key={sub}
+                className="flex items-center gap-3 p-1 rounded hover:bg-gray-800 transition-colors cursor-pointer"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  toggleSubcategory(sub)
+                }}
+              >
+                <Checkbox
+                  id={`sub-${sub}`}
+                  checked={filters.subcategories.includes(sub)}
+                  onCheckedChange={() => toggleSubcategory(sub)}
+                />
+                <Label 
+                  htmlFor={`sub-${sub}`}
+                  className="text-xs text-muted-foreground cursor-pointer"
+                >
+                  {sub}
+                </Label>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Price Range */}
       <div>
@@ -169,8 +233,8 @@ export function EquipmentFilters({ onFilterChange, className }: EquipmentFilters
         <div className="space-y-4">
           <Slider
             min={0}
-            max={1000}
-            step={10}
+            max={5000}
+            step={50}
             value={filters.priceRange}
             onValueChange={(value) => updateFilters({ priceRange: value as [number, number] })}
             className="w-full"

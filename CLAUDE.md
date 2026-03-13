@@ -159,3 +159,9 @@
 ---
 
 *This platform represents the future of audio/visual business automation - completely autonomous, AI-powered, and optimized for maximum profitability and customer satisfaction.*
+
+## UI Feedback Protocol
+- We use **Drawbridge** for visual UI edits.
+- Pending tasks are located in `.moat/moat-tasks.md`.
+- To process UI feedback, run the `/bridge` command.
+- Ensure you reference visual screenshots in `.moat/screenshots/` when styling.

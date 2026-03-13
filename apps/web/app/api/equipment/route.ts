@@ -60,20 +60,20 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
     .from('equipment')
     .select(`
       *,
-      category:equipment_categories(id, name, slug)
+      category_info:equipment_categories(id, name, slug)
     `, { count: 'exact' })
 
   // Apply filters
   if (search) {
-    query = query.or(`name.ilike.%${search}%,description.ilike.%${search}%,sku.ilike.%${search}%,manufacturer.ilike.%${search}%`)
+    query = query.or(`name.ilike.%${search}%,description.ilike.%${search}%,sku.ilike.%${search}%`)
   }
 
   if (category) {
-    query = query.eq('category_id', category)
+    query = query.eq('category', category)
   }
 
   if (status) {
-    query = query.eq('status', status)
+    query = query.eq('availability_status', status)
   }
 
   if (featured) {
@@ -81,7 +81,7 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   }
 
   if (available) {
-    query = query.eq('status', 'available').gt('quantity_available', 0)
+    query = query.eq('availability_status', 'available').gt('available_quantity', 0)
   }
 
   const { data, error, count } = await (query as any)

@@ -451,6 +451,26 @@ agent:
   icon: 💻
   whenToUse: "Use for code implementation, debugging, refactoring, and development best practices"
   customization:
+    stack:
+      - Next.js 15 (App Router)
+      - Supabase (PostgreSQL, Auth)
+      - Tailwind CSS with shadcn/ui
+      - Genkit (Google AI)
+      - Stripe (Payments)
+      - Zustand & TanStack Query (State Management)
+    testing:
+      - Playwright (E2E)
+      - Vitest (Unit)
+    commands:
+      setup-and-run:
+        - npm install
+        - npx supabase start
+        - npx supabase db reset
+        - npm run dev
+      run-tests:
+        - npm run test:e2e
+        - npm run test:unit
+
 
 
 persona:

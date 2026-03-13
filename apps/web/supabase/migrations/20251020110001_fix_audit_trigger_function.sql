@@ -79,8 +79,8 @@ BEGIN
         new_data,
         risk_level,
         COALESCE(
-            current_setting('request.headers', true)::json->>'x-forwarded-for',
-            inet_client_addr()::TEXT
+            NULLIF(split_part(current_setting('request.headers', true)::json->>'x-forwarded-for', ',', 1), '')::inet,
+            inet_client_addr()
         ),
         COALESCE(
             current_setting('request.headers', true)::json->>'user-agent',

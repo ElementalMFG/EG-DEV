@@ -107,47 +107,54 @@ export default function HomePage() {
           </div>
 
           {/* Quick Equipment Categories */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
             {[
               {
-                name: "Audio Systems",
+                name: "Audio",
                 icon: "🎵",
-                count: "150+ Items",
-                href: "/equipment?category=audio",
+                href: "/equipment?category=audio-systems",
                 gradient: "gradient-audio"
               },
               {
                 name: "Lighting",
                 icon: "💡",
-                count: "200+ Items",
                 href: "/equipment?category=lighting",
                 gradient: "gradient-lighting"
               },
               {
-                name: "Stage Equipment",
+                name: "Staging",
                 icon: "🎭",
-                count: "75+ Items",
-                href: "/equipment?category=stage",
+                href: "/equipment?category=staging",
                 gradient: "gradient-neon"
               },
               {
-                name: "DJ Equipment",
-                icon: "🎧",
-                count: "100+ Items",
-                href: "/equipment?category=dj",
+                name: "Video",
+                icon: "📽️",
+                href: "/equipment?category=video-equipment",
+                gradient: "gradient-audio"
+              },
+              {
+                name: "Effects",
+                icon: "✨",
+                href: "/equipment?category=effects",
                 gradient: "gradient-neon"
+              },
+              {
+                name: "Rigging",
+                icon: "🏗️",
+                href: "/equipment?category=rigging",
+                gradient: "gradient-lighting"
               }
             ].map((category, index) => (
               <a
                 key={category.name}
                 href={category.href}
-                className={`group p-8 rounded-xl border-2 border-neon-green/20 bg-${category.gradient} bg-opacity-10 hover:border-neon-green/60 transition-all duration-300 hover:scale-105 hover:shadow-neon-green`}
+                className={`group p-4 rounded-xl border-2 border-neon-green/20 bg-${category.gradient} bg-opacity-10 hover:border-neon-green/60 transition-all duration-300 hover:scale-105 hover:shadow-neon-green`}
               >
-                <div className="text-4xl mb-4">{category.icon}</div>
-                <h3 className="text-xl font-bold mb-2 group-hover:text-neon-green transition-colors">
+                <div className="text-3xl mb-2">{category.icon}</div>
+                <h3 className="text-sm font-bold group-hover:text-neon-green transition-colors">
                   {category.name}
                 </h3>
-                <p className="text-muted-foreground">{category.count}</p>
               </a>
             ))}
           </div>

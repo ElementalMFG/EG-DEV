@@ -41,3 +41,7 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Ignore local Drawbridge settings but KEEP the tasks
+.moat/settings.json
+.moat/screenshots/cache/
