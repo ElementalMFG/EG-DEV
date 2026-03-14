@@ -8,7 +8,7 @@ import { POST } from '../book/route'
 import { NextRequest } from 'next/server'
 
 // Mock Supabase
-const mockSupabase = {
+const mockSupabase: any = {
   auth: {
     getSession: vi.fn(),
   },
@@ -19,6 +19,8 @@ const mockSupabase = {
   in: vi.fn(() => mockSupabase),
   or: vi.fn(() => mockSupabase),
   single: vi.fn(),
+  error: null,
+  data: null,
 }
 
 vi.mock('@/lib/supabase/server', () => ({

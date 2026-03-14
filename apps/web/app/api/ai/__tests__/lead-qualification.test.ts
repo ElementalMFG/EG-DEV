@@ -8,7 +8,7 @@ import { POST } from '../lead-qualification/route'
 import { NextRequest } from 'next/server'
 
 // Mock Supabase
-const mockSupabase = {
+const mockSupabase: any = {
   auth: {
     getSession: vi.fn(),
   },
@@ -18,6 +18,8 @@ const mockSupabase = {
   update: vi.fn(() => mockSupabase),
   eq: vi.fn(() => mockSupabase),
   single: vi.fn(),
+  error: null,
+  data: null,
 }
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -52,7 +54,7 @@ describe('AI Lead Qualification API', () => {
         budget: 15000,
         equipmentNeeds: ['sound system', 'lighting'],
         message: 'Need equipment for annual conference',
-        urgency: 'medium',
+        urgency: 'within_week',
       },
     }
 
@@ -154,8 +156,7 @@ describe('AI Lead Qualification API', () => {
       const { leadQualificationFlow } = await import('@/lib/ai/flows/lead-qualification-flow')
       ;(leadQualificationFlow as any).mockResolvedValueOnce(mockQualificationResult)
 
-      mockSupabase.insert.mockResolvedValueOnce({ data: null, error: null })
-      mockSupabase.eq.mockResolvedValueOnce({ data: null, error: null })
+
 
       const request = new NextRequest('http://localhost:3000/api/ai/lead-qualification', {
         method: 'POST',
@@ -197,7 +198,7 @@ describe('AI Lead Qualification API', () => {
       const response = await POST(request)
       const data = await response.json()
 
-      expect(response.status).toBe(500) // Zod validation will throw
+      expect(response.status).toBe(400) // Zod validation will throw 400
       expect(data.error).toBeDefined()
     })
 
@@ -241,8 +242,7 @@ describe('AI Lead Qualification API', () => {
       const { leadQualificationFlow } = await import('@/lib/ai/flows/lead-qualification-flow')
       ;(leadQualificationFlow as any).mockResolvedValueOnce(mockResult)
 
-      mockSupabase.insert.mockResolvedValueOnce({ data: null, error: null })
-      mockSupabase.eq.mockResolvedValueOnce({ data: null, error: null })
+
 
       const request = new NextRequest('http://localhost:3000/api/ai/lead-qualification', {
         method: 'POST',
@@ -296,8 +296,7 @@ describe('AI Lead Qualification API', () => {
       const { leadQualificationFlow } = await import('@/lib/ai/flows/lead-qualification-flow')
       ;(leadQualificationFlow as any).mockResolvedValueOnce(mockResult)
 
-      mockSupabase.insert.mockResolvedValueOnce({ data: null, error: null })
-      mockSupabase.eq.mockResolvedValueOnce({ data: null, error: null })
+
 
       const request = new NextRequest('http://localhost:3000/api/ai/lead-qualification', {
         method: 'POST',

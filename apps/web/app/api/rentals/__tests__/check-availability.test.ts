@@ -8,13 +8,15 @@ import { GET } from '../check-availability/route'
 import { NextRequest } from 'next/server'
 
 // Mock Supabase
-const mockSupabase = {
+const mockSupabase: any = {
   from: vi.fn(() => mockSupabase),
   select: vi.fn(() => mockSupabase),
   eq: vi.fn(() => mockSupabase),
   in: vi.fn(() => mockSupabase),
   or: vi.fn(() => mockSupabase),
   single: vi.fn(),
+  error: null,
+  data: null,
 }
 
 vi.mock('@/lib/supabase/server', () => ({

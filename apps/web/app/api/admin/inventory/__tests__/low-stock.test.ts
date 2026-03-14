@@ -18,6 +18,8 @@ const mockSupabase: any = {
   lte: vi.fn((): any => mockSupabase),
   order: vi.fn((): any => mockSupabase),
   single: vi.fn(),
+  error: null,
+  data: null,
 }
 
 vi.mock('@/lib/supabase/server', () => ({

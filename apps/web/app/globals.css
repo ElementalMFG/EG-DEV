@@ -79,6 +79,9 @@
   * {
     @apply border-border;
   }
+  html {
+    font-size: 80%; /* Scales down all rem-based Tailwind sizes to simulate an 80% zoom */
+  }
   body {
     @apply bg-background text-foreground;
   }
