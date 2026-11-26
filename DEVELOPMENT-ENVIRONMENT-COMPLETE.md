@@ -20,7 +20,7 @@ The EG Sound and Lighting autonomous development environment is now **FULLY CONF
 ✅ Supabase MCP Server
    ├─ Project: camfzsdrrslkvsgcmyxm
    ├─ Mode: Read-only (Secure)
-   ├─ Token: sbp_30cc8ef7bc955187cf0ad6257ab226e1e4a12a0e
+   ├─ Token: <redacted 2026-11-26: set SUPABASE_ACCESS_TOKEN in your local MCP scope or environment>
    └─ Capabilities: Database operations, schema creation, type generation
 
 ✅ shadcn-ui MCP Server (React Focus)

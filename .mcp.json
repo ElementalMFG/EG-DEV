@@ -8,7 +8,7 @@
         "--project-ref=camfzsdrrslkvsgcmyxm"
       ],
       "env": {
-        "SUPABASE_ACCESS_TOKEN": "sbp_30cc8ef7bc955187cf0ad6257ab226e1e4a12a0e"
+        "SUPABASE_ACCESS_TOKEN": "${SUPABASE_ACCESS_TOKEN}"
       }
     },
     "shadcn-ui": {

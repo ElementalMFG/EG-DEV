@@ -307,7 +307,7 @@ Both migrations are:
 
 **Command to run:**
 ```bash
-export SUPABASE_ACCESS_TOKEN="sbp_30cc8ef7bc955187cf0ad6257ab226e1e4a12a0e"
+export SUPABASE_ACCESS_TOKEN="<redacted 2026-11-26: set SUPABASE_ACCESS_TOKEN in your local MCP scope or environment>"
 cd "/home/dylan/projects/EG Sound and Lighting/apps/web"
 npx supabase db push --include-all
 ```

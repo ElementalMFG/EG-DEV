@@ -21,7 +21,7 @@ All MCP servers have been configured for the EG Sound and Lighting project with 
   "command": "npx",
   "args": ["-y", "@supabase/mcp-server-supabase@latest", "--read-only", "--project-ref=camfzsdrrslkvsgcmyxm"],
   "env": {
-    "SUPABASE_ACCESS_TOKEN": "sbp_30cc8ef7bc955187cf0ad6257ab226e1e4a12a0e"
+    "SUPABASE_ACCESS_TOKEN": "<redacted 2026-11-26: set SUPABASE_ACCESS_TOKEN in your local MCP scope or environment>"
   }
 }
 ```
